@@ -82,6 +82,10 @@ test('runAddWorkflow: cert-only default issues cert without writing business sit
     assert.equal(result.certificateIssued, true);
     assert.equal(fs.readdirSync(env.confDir).length, 0);
     assert.equal(result.verifications.length, 0);
+    assert.equal(
+      env.calls.some((c) => c.cmd === 'certbot' && c.args[0] === 'renew'),
+      false,
+    );
   } finally {
     env.cleanup();
   }
@@ -120,6 +124,10 @@ test('runAddWorkflow: proxy mode writes Nginx config and runs verifier', async (
     assert.equal(fs.existsSync(siteFile), true);
     assert.match(fs.readFileSync(siteFile, 'utf8'), /proxy_pass http:\/\/127\.0\.0\.1:3000;/);
     assert.equal(result.verifications.length, 2);
+    assert.equal(
+      env.calls.some((c) => c.cmd === 'certbot' && c.args[0] === 'renew' && c.args.includes('--dry-run')),
+      true,
+    );
   } finally {
     env.cleanup();
   }

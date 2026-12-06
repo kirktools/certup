@@ -215,8 +215,14 @@ export async function runAddWorkflow(
   log('==> [3/4] 配置自动续期 reload hook 与定时器...');
   const renewSetup = deps.provider.ensureAutoRenew(deps.proxy.getReloadHookScript());
 
-  log('==> [4/4] 执行续期演练 (renew --dry-run)...');
-  deps.provider.renew({ certName: plan.certName, dryRun: true });
+  if (plan.mode === 'cert-only') {
+    log(
+      `==> [4/4] 纯证书模式跳过 renew --dry-run（请先确保业务 Nginx 80 端口将 /.well-known/acme-challenge/ 指向 ${plan.acmeRoot}，随后执行 sudo certup renew ${plan.certName} --dry-run 验证续期）。`,
+    );
+  } else {
+    log('==> [4/4] 执行续期演练 (renew --dry-run)...');
+    deps.provider.renew({ certName: plan.certName, dryRun: true });
+  }
 
   const shouldVerify = request.verify !== false && plan.mode !== 'cert-only';
   let verifications: VerificationCheck[] = [];
