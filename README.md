@@ -62,6 +62,11 @@ sudo certup status example.com
 # 7. 续期演练 / 手动续期
 sudo certup renew --dry-run
 sudo certup renew example.com --dry-run
+
+# 8. 移除域名（仅移除 certup 托管的 Nginx 配置与证书，不误删自定义业务配置）
+sudo certup remove example.com --dry-run
+sudo certup remove example.com
+sudo certup remove example.com --keep-cert   # 仅移除站点配置，保留证书
 ```
 
 常用参数：

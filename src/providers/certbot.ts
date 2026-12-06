@@ -122,6 +122,16 @@ export class CertbotWebrootProvider implements CertProvider {
     );
   }
 
+  deleteCertificate(certName: string): void {
+    const safeName = validateCertName(certName);
+    assertCommandSuccess(
+      this.runner.run('certbot', ['delete', '--non-interactive', '--cert-name', safeName], {
+        stdio: 'inherit',
+      }),
+      `删除证书 (${safeName})`,
+    );
+  }
+
   getAutoRenewStatus(): AutoRenewStatus {
     const deployHooksDir = path.join(this.letsencryptDir, 'renewal-hooks', 'deploy');
     let deployHookPresent = false;

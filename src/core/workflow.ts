@@ -4,6 +4,7 @@ import { renderProxySiteConfig } from '../templates/proxy.js';
 import { renderStaticSiteConfig } from '../templates/static.js';
 import {
   domainToSiteName,
+  normalizeDomain,
   normalizeDomains,
   normalizeUpstream,
   validateAbsolutePath,
@@ -240,5 +241,127 @@ export async function runAddWorkflow(
     hookPath: renewSetup.hookPath,
     timerKind: renewSetup.timerKind,
     verifications,
+  };
+}
+
+export interface RemoveDomainRequest {
+  domain: string;
+  certName?: string;
+  siteName?: string;
+  keepCert?: boolean;
+  dryRun?: boolean;
+  yes?: boolean;
+}
+
+export interface RemoveDomainPlan {
+  primaryDomain: string;
+  certName: string;
+  siteName: string;
+  siteConfigPath: string;
+  siteExists: boolean;
+  siteManagedByCertup: boolean;
+  willRemoveSite: boolean;
+  certExists: boolean;
+  willDeleteCert: boolean;
+}
+
+export interface RemoveDomainResult {
+  plan: RemoveDomainPlan;
+  applied: boolean;
+  siteRemoved: boolean;
+  certificateDeleted: boolean;
+}
+
+export interface RemoveWorkflowDeps {
+  proxy: ProxyAdapter;
+  provider: CertProvider;
+  log?: (message: string) => void;
+  confirm?: (plan: RemoveDomainPlan) => Promise<boolean>;
+  isRoot?: () => boolean;
+}
+
+export function buildRemovePlan(
+  request: RemoveDomainRequest,
+  deps: Pick<RemoveWorkflowDeps, 'proxy' | 'provider'>,
+): RemoveDomainPlan {
+  const primaryDomain = normalizeDomain(request.domain);
+  const certName = validateCertName(request.certName ?? primaryDomain);
+  const siteName = validateSiteName(request.siteName ?? domainToSiteName(primaryDomain));
+
+  const siteConfigPath = deps.proxy.siteConfigPath(siteName);
+  const siteExists = deps.proxy.siteExists(siteName);
+  const siteManagedByCertup = siteExists && deps.proxy.isManagedSite(siteName);
+  const willRemoveSite = siteExists && siteManagedByCertup;
+
+  const certExists = deps.provider.certificateExists(certName);
+  const willDeleteCert = certExists && !request.keepCert;
+
+  return {
+    primaryDomain,
+    certName,
+    siteName,
+    siteConfigPath,
+    siteExists,
+    siteManagedByCertup,
+    willRemoveSite,
+    certExists,
+    willDeleteCert,
+  };
+}
+
+export async function runRemoveWorkflow(
+  request: RemoveDomainRequest,
+  deps: RemoveWorkflowDeps,
+): Promise<RemoveDomainResult> {
+  const log = deps.log ?? ((msg: string) => console.log(msg));
+  const plan = buildRemovePlan(request, deps);
+
+  if (request.dryRun || (!plan.willRemoveSite && !plan.willDeleteCert)) {
+    return {
+      plan,
+      applied: false,
+      siteRemoved: false,
+      certificateDeleted: false,
+    };
+  }
+
+  const checkRoot = deps.isRoot ?? (() => (typeof process.getuid === 'function' ? process.getuid() === 0 : true));
+  if (!checkRoot()) {
+    throw new Error('移除 Nginx 配置或删除证书需要 root 权限，请使用 sudo 运行 certup');
+  }
+
+  if (!request.yes && deps.confirm) {
+    const approved = await deps.confirm(plan);
+    if (!approved) {
+      return {
+        plan,
+        applied: false,
+        siteRemoved: false,
+        certificateDeleted: false,
+      };
+    }
+  }
+
+  let siteRemoved = false;
+  if (plan.willRemoveSite) {
+    log(`==> [1/2] 移除 certup 托管的 Nginx 配置 (${plan.siteConfigPath}) 并重载 Nginx...`);
+    deps.proxy.removeSite(plan.siteName);
+    siteRemoved = true;
+  } else if (plan.siteExists && !plan.siteManagedByCertup) {
+    log(`==> [1/2] 跳过非 certup 托管的 Nginx 配置 (${plan.siteConfigPath})，请按需手动清理。`);
+  }
+
+  let certificateDeleted = false;
+  if (plan.willDeleteCert) {
+    log(`==> [2/2] 删除 Certbot 证书 (${plan.certName})...`);
+    deps.provider.deleteCertificate(plan.certName);
+    certificateDeleted = true;
+  }
+
+  return {
+    plan,
+    applied: true,
+    siteRemoved,
+    certificateDeleted,
   };
 }

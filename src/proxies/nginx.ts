@@ -7,7 +7,7 @@ import {
 } from '../core/command.js';
 import { validateAbsolutePath, validateSiteName } from '../core/validation.js';
 import { renderBootstrapConfig } from '../templates/bootstrap.js';
-import type { ProxyAdapter, ProxyEnvironment, SiteApplyResult } from './types.js';
+import type { ProxyAdapter, ProxyEnvironment, SiteApplyResult, SiteRemoveResult } from './types.js';
 
 const DEFAULT_CANDIDATE_CONF_DIRS = [
   '/etc/nginx/conf.d',
@@ -71,6 +71,19 @@ export class NginxAdapter implements ProxyAdapter {
     return existsIncludingBrokenSymlink(target);
   }
 
+  isManagedSite(siteName: string): boolean {
+    const target = this.siteConfigPath(siteName);
+    if (!fs.existsSync(target)) {
+      return false;
+    }
+    try {
+      const firstLine = fs.readFileSync(target, 'utf8').split('\n')[0] ?? '';
+      return firstLine.startsWith('# Managed by certup');
+    } catch {
+      return false;
+    }
+  }
+
   async withAcmeBootstrap<T>(
     domains: string[],
     acmeRoot: string,
@@ -123,6 +136,27 @@ export class NginxAdapter implements ProxyAdapter {
     } catch (error) {
       this.restoreOrRemove(targetPath, backupPath);
       this.testConfigSilent();
+      throw error;
+    }
+  }
+
+  removeSite(siteName: string): SiteRemoveResult {
+    const targetPath = this.siteConfigPath(siteName);
+    if (!existsIncludingBrokenSymlink(targetPath)) {
+      return {};
+    }
+
+    const originalContent = fs.existsSync(targetPath) ? fs.readFileSync(targetPath, 'utf8') : null;
+    try {
+      fs.rmSync(targetPath, { force: true });
+      this.testConfig();
+      this.reload();
+      return { removedPath: targetPath };
+    } catch (error) {
+      if (originalContent !== null) {
+        fs.writeFileSync(targetPath, originalContent, { mode: 0o644 });
+        this.testConfigSilent();
+      }
       throw error;
     }
   }

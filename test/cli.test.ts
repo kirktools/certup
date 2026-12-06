@@ -50,6 +50,18 @@ test('parseCliArgs: parses status and renew commands', () => {
   assert.equal(renewParsed.renew?.dryRun, true);
 });
 
+test('parseCliArgs: parses remove and rm alias commands', () => {
+  const removed = parseCliArgs(['remove', 'abc.example.com', '--keep-cert', '--dry-run']);
+  assert.equal(removed.command, 'remove');
+  assert.equal(removed.remove?.domain, 'abc.example.com');
+  assert.equal(removed.remove?.keepCert, true);
+  assert.equal(removed.remove?.dryRun, true);
+
+  const alias = parseCliArgs(['rm', 'abc.example.com', '-y']);
+  assert.equal(alias.command, 'remove');
+  assert.equal(alias.remove?.yes, true);
+});
+
 test('parseCliArgs: rejects unsupported provider', () => {
   assert.throws(
     () => parseCliArgs(['add', 'example.com', '--provider', 'unknown']),

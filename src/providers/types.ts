@@ -22,6 +22,7 @@ export interface CertProvider {
   getCertificatePaths(certName: string): CertificatePaths;
   certificateExists(certName: string): boolean;
   issue(options: CertIssueOptions): void;
+  deleteCertificate(certName: string): void;
   getAutoRenewStatus(): AutoRenewStatus;
   ensureAutoRenew(reloadHookScript: string): {
     hookPath: string;

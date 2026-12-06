@@ -1,6 +1,7 @@
 export {
   formatHelp,
   formatPlanSummary,
+  formatRemovePlanSummary,
   parseCliArgs,
   runCli,
   VERSION,
@@ -22,14 +23,20 @@ export { verifyHttpsSite } from './core/verifier.js';
 export type { VerificationCheck, VerifierOptions } from './core/verifier.js';
 export {
   buildAddPlan,
+  buildRemovePlan,
   DEFAULT_ACME_ROOT,
   resolveAddMode,
   runAddWorkflow,
+  runRemoveWorkflow,
 } from './core/workflow.js';
 export type {
   AddDomainPlan,
   AddDomainRequest,
   AddDomainResult,
+  RemoveDomainPlan,
+  RemoveDomainRequest,
+  RemoveDomainResult,
+  RemoveWorkflowDeps,
   SiteMode,
   WorkflowDeps,
 } from './core/workflow.js';
@@ -43,7 +50,12 @@ export type {
 } from './providers/types.js';
 export { NginxAdapter } from './proxies/nginx.js';
 export type { NginxAdapterOptions } from './proxies/nginx.js';
-export type { ProxyAdapter, ProxyEnvironment, SiteApplyResult } from './proxies/types.js';
+export type {
+  ProxyAdapter,
+  ProxyEnvironment,
+  SiteApplyResult,
+  SiteRemoveResult,
+} from './proxies/types.js';
 export { renderBootstrapConfig } from './templates/bootstrap.js';
 export { renderProxySiteConfig } from './templates/proxy.js';
 export type { ProxySiteTemplateOptions } from './templates/proxy.js';

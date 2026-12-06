@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import type { CommandResult, CommandRunner } from '../src/core/command.js';
-import { runAddWorkflow } from '../src/core/workflow.js';
+import { runAddWorkflow, runRemoveWorkflow } from '../src/core/workflow.js';
 import { CertbotWebrootProvider } from '../src/providers/certbot.js';
 import { NginxAdapter } from '../src/proxies/nginx.js';
 
@@ -33,6 +33,11 @@ function createTestEnv() {
         fs.mkdirSync(liveDir, { recursive: true });
         fs.writeFileSync(path.join(liveDir, 'fullchain.pem'), 'dummy-cert');
         fs.writeFileSync(path.join(liveDir, 'privkey.pem'), 'dummy-key');
+      }
+      if (cmd === 'certbot' && args[0] === 'delete') {
+        const idx = args.indexOf('--cert-name');
+        const certName = args[idx + 1]!;
+        fs.rmSync(path.join(letsencryptDir, 'live', certName), { recursive: true, force: true });
       }
       if (cmd === 'systemctl' && args[0] === 'cat' && args[1] === 'certbot.timer') {
         return { status: 0, stdout: '[Timer]', stderr: '' };
@@ -179,6 +184,89 @@ test('runAddWorkflow: rejects non-root execution when applying changes', async (
         ),
       /root 权限/,
     );
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('runRemoveWorkflow: removes managed site config and deletes certificate', async () => {
+  const env = createTestEnv();
+  try {
+    await runAddWorkflow(
+      {
+        domains: ['api.example.com'],
+        proxy: '3000',
+        acmeRoot: env.acmeRoot,
+        yes: true,
+        verify: false,
+      },
+      {
+        proxy: env.proxy,
+        provider: env.provider,
+        log: () => {},
+        isRoot: () => true,
+      },
+    );
+
+    const siteFile = path.join(env.confDir, 'api-example-com.conf');
+    assert.equal(fs.existsSync(siteFile), true);
+    assert.equal(env.provider.certificateExists('api.example.com'), true);
+
+    const removed = await runRemoveWorkflow(
+      { domain: 'api.example.com', yes: true },
+      {
+        proxy: env.proxy,
+        provider: env.provider,
+        log: () => {},
+        isRoot: () => true,
+      },
+    );
+
+    assert.equal(removed.applied, true);
+    assert.equal(removed.siteRemoved, true);
+    assert.equal(removed.certificateDeleted, true);
+    assert.equal(fs.existsSync(siteFile), false);
+    assert.equal(env.provider.certificateExists('api.example.com'), false);
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('runRemoveWorkflow: preserves non-certup custom Nginx config while deleting certificate', async () => {
+  const env = createTestEnv();
+  try {
+    await runAddWorkflow(
+      {
+        domains: ['custom.example.com'],
+        acmeRoot: env.acmeRoot,
+        yes: true,
+      },
+      {
+        proxy: env.proxy,
+        provider: env.provider,
+        log: () => {},
+        isRoot: () => true,
+      },
+    );
+
+    const customSite = path.join(env.confDir, 'custom-example-com.conf');
+    fs.writeFileSync(customSite, '# Hand-written business nginx config\nserver {}\n');
+
+    const removed = await runRemoveWorkflow(
+      { domain: 'custom.example.com', yes: true },
+      {
+        proxy: env.proxy,
+        provider: env.provider,
+        log: () => {},
+        isRoot: () => true,
+      },
+    );
+
+    assert.equal(removed.applied, true);
+    assert.equal(removed.siteRemoved, false);
+    assert.equal(removed.certificateDeleted, true);
+    assert.equal(fs.existsSync(customSite), true);
+    assert.equal(env.provider.certificateExists('custom.example.com'), false);
   } finally {
     env.cleanup();
   }
