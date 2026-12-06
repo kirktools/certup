@@ -1,0 +1,57 @@
+{
+  "name": "@kirktools/certup",
+  "version": "0.1.0",
+  "description": "Safe, non-invasive HTTPS and SSL certificate automation CLI for Nginx servers",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bin": {
+    "certup": "./dist/bin/certup.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "https",
+    "ssl",
+    "tls",
+    "certbot",
+    "nginx",
+    "letsencrypt",
+    "acme",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kirktools/certup.git"
+  },
+  "homepage": "https://github.com/kirktools/certup#readme",
+  "bugs": {
+    "url": "https://github.com/kirktools/certup/issues"
+  },
+  "scripts": {
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "pnpm clean && tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test .build/test/test/*.test.js",
+    "check": "python3 scripts/check-public-content.py && pnpm typecheck && pnpm build && python3 scripts/check-public-content.py --dist && pnpm test",
+    "prepublishOnly": "pnpm check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
+  }
+}
