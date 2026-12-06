@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   type AddDomainPlan,
@@ -11,7 +14,31 @@ import type { CertProvider } from './providers/types.js';
 import { NginxAdapter } from './proxies/nginx.js';
 import type { ProxyAdapter } from './proxies/types.js';
 
-export const VERSION = '0.1.0';
+function loadPackageVersion(): string {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 6; i += 1) {
+    const candidate = path.join(dir, 'package.json');
+    if (fs.existsSync(candidate)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as {
+          name?: string;
+          version?: string;
+        };
+        if (parsed.name === '@kirktools/certup' && typeof parsed.version === 'string') {
+          return parsed.version;
+        }
+      } catch {
+        // Ignore and continue walking up.
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return '0.0.0';
+}
+
+export const VERSION = loadPackageVersion();
 
 export interface ParsedCliCommand {
   command: 'add' | 'status' | 'renew' | 'help' | 'version';

@@ -37,5 +37,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check shell scripts syntax
+        run: bash -n scripts/*.sh
+
       - name: Run checks, build, and tests
         run: pnpm check

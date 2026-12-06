@@ -23,6 +23,9 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "https",
     "ssl",
@@ -48,6 +51,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsc -p tsconfig.test.json && node --test .build/test/test/*.test.js",
     "check": "python3 scripts/check-public-content.py && pnpm typecheck && pnpm build && python3 scripts/check-public-content.py --dist && pnpm test",
+    "release": "bash scripts/release.sh",
     "prepublishOnly": "pnpm check"
   },
   "devDependencies": {
