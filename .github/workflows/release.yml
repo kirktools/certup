@@ -29,7 +29,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
           cache: pnpm
 
       - name: Verify tag matches package.json version
@@ -66,12 +65,7 @@ jobs:
             --title "${GITHUB_REF_NAME}" \
             --generate-notes
 
-      - name: Publish to npm (when NPM_TOKEN is configured)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm via Trusted Publishing (OIDC)
         run: |
-          if [ -z "${NODE_AUTH_TOKEN}" ]; then
-            echo "NPM_TOKEN secret is not configured; skipped npm publish (GitHub Release tarball is still available)."
-            exit 0
-          fi
+          npm install -g npm@latest
           npm publish --access public --provenance

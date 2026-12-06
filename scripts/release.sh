@@ -128,4 +128,4 @@ fi
 git tag -a "$tag" -m "Release $tag"
 git push origin HEAD --follow-tags
 
-printf '\n[OK] 已推送 %s，GitHub Actions 将自动打包发布 Release（配置 NPM_TOKEN 时同时发布到 npm）。\n' "$tag"
+printf '\n[OK] 已推送 %s，GitHub Actions 将自动创建 GitHub Release 并通过 Trusted Publishing 发布到 npm。\n' "$tag"
