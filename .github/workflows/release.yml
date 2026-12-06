@@ -18,6 +18,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup pnpm
@@ -55,6 +56,13 @@ jobs:
           npm pack --pack-destination .build/release
           (cd .build/release && sha256sum *.tgz > SHA256SUMS.txt)
 
+      - name: Generate release notes
+        run: |
+          python3 scripts/generate-release-notes.py \
+            --tag "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --output .build/release/RELEASE_NOTES.md
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -63,7 +71,7 @@ jobs:
             .build/release/*.tgz \
             .build/release/SHA256SUMS.txt \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+            --notes-file .build/release/RELEASE_NOTES.md
 
       - name: Publish to npm via Trusted Publishing (OIDC)
         run: |
